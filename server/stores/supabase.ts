@@ -140,6 +140,23 @@ export function createSupabaseStore(): CourseStore {
         check(inserted.data, inserted.error)
       }
     },
+    deleteCourse: async id => {
+      const courseResponse = await client.from('courses').select('thumbnail_path').eq('id', id).maybeSingle()
+      const course = check(courseResponse.data, courseResponse.error) as { thumbnail_path: string } | null
+      if (!course) return false
+      const lessonResponse = await client.from('course_lessons').select('video_path').eq('course_id', id)
+      const lessons = check(lessonResponse.data || [], lessonResponse.error) as Array<{ video_path: string }>
+      const deleteResponse = await client.from('courses').delete().eq('id', id).select('id')
+      const deleted = check(deleteResponse.data || [], deleteResponse.error) as Array<{ id: string }>
+      if (!deleted.length) return false
+      const [coverCleanup, videoCleanup] = await Promise.all([
+        course.thumbnail_path ? client.storage.from(coversBucket).remove([course.thumbnail_path]) : Promise.resolve({ error: null }),
+        lessons.length ? client.storage.from(videosBucket).remove(lessons.map(lesson => lesson.video_path)) : Promise.resolve({ error: null })
+      ])
+      if (coverCleanup.error) console.error('Could not remove deleted course cover.', coverCleanup.error)
+      if (videoCleanup.error) console.error('Could not remove deleted course videos.', videoCleanup.error)
+      return true
+    },
     addLesson: async (courseId, lesson) => {
       const response = await client.from('course_lessons').insert({
         id: lesson.id, course_id: courseId, title: lesson.title, video_path: lesson.videoPath, position: lesson.position, created_at: lesson.createdAt

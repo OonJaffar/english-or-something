@@ -1,0 +1,22 @@
+appId: com.langua.player
+productName: Langua Player
+electronDist: node_modules/electron/dist
+directories:
+  output: release
+files:
+  - desktop/**/*
+  - package.json
+  - '!**/*.map'
+asar: true
+win:
+  target:
+    - target: nsis
+      arch:
+        - x64
+  artifactName: Langua-Player-Setup.${ext}
+nsis:
+  oneClick: false
+  perMachine: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true

@@ -290,3 +290,17 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important}}
 
 .upload-progress{height:4px;overflow:hidden;background:var(--red-soft);margin:8px 0}.upload-progress span{display:block;height:100%;background:var(--red);transition:width .2s}
+
+.admin-course-list .admin-course-row{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--line);font-size:9px}
+.admin-course-row>span{font-weight:600}
+.admin-course-row>small{font-size:8px;color:var(--muted)}
+.course-delete{display:inline-flex;align-items:center;gap:5px;border:1px solid var(--line);background:transparent;color:var(--red);padding:6px 8px;font:inherit;cursor:pointer}
+.course-delete:disabled{opacity:.5;cursor:not-allowed}
+.player-required-dialog{width:min(470px,100%)}
+.player-required-dialog .publisher-icon{margin-bottom:13px}
+.player-required-dialog h2{margin-top:20px}
+.player-required-dialog>p{font-size:10px;line-height:1.7;color:var(--muted)}
+.player-required-dialog .player-download{margin:12px 0 4px;text-decoration:none}
+.player-required-dialog .player-download-pending{margin:14px 0;padding:12px;background:var(--paper);color:var(--muted)}
+.player-required-dialog .player-protection-note{margin:13px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:8px}
+@media(max-width:700px){.admin-course-list .admin-course-row{grid-template-columns:minmax(0,1fr) auto;gap:7px}.admin-course-row>small{grid-column:1}.admin-course-row>.course-delete{grid-column:2;grid-row:1/3}}

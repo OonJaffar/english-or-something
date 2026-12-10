@@ -86,6 +86,11 @@ export function createApp(store: CourseStore) {
     } catch (error) { return next(error) }
   }
 
+  function requireDesktopPlayer(req: Request, res: Response, next: NextFunction) {
+    if (req.get('x-langua-player') !== 'electron') return res.status(403).json({ error: 'Open lessons in the Langua Player app.' })
+    return next()
+  }
+
   async function authRateLimit(req: Request, res: Response, next: NextFunction) {
     try {
       const key = createHmac('sha256', sessionSecret).update(req.ip || 'unknown').digest('hex')
@@ -233,7 +238,7 @@ export function createApp(store: CourseStore) {
     } catch (error) { return next(error) }
   })
 
-  app.get('/api/media/:lessonId', async (req, res, next) => {
+  app.get('/api/media/:lessonId', requireDesktopPlayer, async (req, res, next) => {
     try {
       const courses = await store.listCourses()
       let selected: { course: CourseRecord; lesson: LessonRecord; index: number } | undefined
@@ -325,6 +330,14 @@ export function createApp(store: CourseStore) {
       if (file) await unlink(file.path).catch(() => undefined)
       return next(error)
     }
+  })
+
+  app.delete('/api/admin/courses/:id', requireAdmin, async (req: AuthRequest, res, next) => {
+    try {
+      const deleted = await store.deleteCourse(routeParam(req.params.id))
+      if (!deleted) return res.status(404).json({ error: 'Course not found.' })
+      return res.json({ ok: true })
+    } catch (error) { return next(error) }
   })
 
   app.post('/api/admin/courses/:id/lessons', requireAdmin, localVideoUpload, async (req: AuthRequest, res, next) => {

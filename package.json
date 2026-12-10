@@ -3,6 +3,7 @@
   "private": true,
   "version": "1.0.0",
   "type": "module",
+  "main": "desktop/main.cjs",
   "scripts": {
     "dev": "concurrently -k \"npm:dev:server\" \"npm:dev:client\"",
     "dev:client": "vite --host 0.0.0.0",
@@ -10,7 +11,9 @@
     "build": "tsc -b && vite build",
     "start": "node --env-file=.env --import tsx server/index.ts",
     "preview": "vite preview",
-    "migrate:local": "node --env-file=.env --import tsx scripts/migrate-local-data.ts"
+    "migrate:local": "node --env-file=.env --import tsx scripts/migrate-local-data.ts",
+    "desktop:dev": "electron desktop/main.cjs",
+    "desktop:dist": "electron-builder --config desktop/electron-builder.yml --win nsis"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.120.0",
@@ -32,6 +35,8 @@
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
     "concurrently": "^9.1.2",
+    "electron": "^45.7.0",
+    "electron-builder": "^26.18.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2"
   },

@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto'
-import { mkdir, readFile, rename, stat, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, rename, stat, unlink, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { CourseCode, CourseRecord, CourseStore, LessonRecord, PendingRegistration, UserRecord } from './types.js'
@@ -93,6 +93,22 @@ export async function createLocalStore(): Promise<CourseStore> {
       await writeData('courses.json', courses)
       const allCodes = await readData<CourseCode[]>('course-codes.json', [])
       await writeData('course-codes.json', allCodes.concat(codes))
+    },
+    deleteCourse: async id => {
+      const courses = await readData<CourseRecord[]>('courses.json', [])
+      const course = courses.find(item => item.id === id)
+      if (!course) return false
+      await writeData('courses.json', courses.filter(item => item.id !== id))
+      const codes = await readData<CourseCode[]>('course-codes.json', [])
+      await writeData('course-codes.json', codes.filter(item => item.courseId !== id))
+      const users = await readData<UserRecord[]>('users.json', [])
+      await writeData('users.json', users.map(user => ({ ...user, courseIds: user.courseIds.filter(courseId => courseId !== id) })))
+      const coverFile = safePath(coversPath, path.basename(course.thumbnailPath))
+      const videoFiles = course.lessons.map(lesson => store.localVideoFile(lesson.videoPath)).filter((file): file is string => Boolean(file))
+      await Promise.all([coverFile, ...videoFiles].filter((file): file is string => Boolean(file)).map(async file => {
+        try { await unlink(file) } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') console.error('Could not remove deleted course media.', error) }
+      }))
+      return true
     },
     addLesson: async (courseId, lesson) => {
       const courses = await readData<CourseRecord[]>('courses.json', [])

@@ -25,6 +25,7 @@ export interface CourseStore {
   listCourses(): Promise<CourseRecord[]>
   findCourse(id: string): Promise<CourseRecord | null>
   createCourse(course: CourseRecord, codes: CourseCode[]): Promise<void>
+  deleteCourse(id: string): Promise<boolean>
   addLesson(courseId: string, lesson: LessonRecord): Promise<boolean>
   redeemCode(codeHash: string, courseId: string, userId: string): Promise<'unlocked' | 'invalid' | 'used' | 'already'>
   listUnlockedCourses(userId: string): Promise<CourseRecord[]>

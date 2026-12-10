@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="color-scheme" content="dark">
+  <title>Langua Player setup</title>
+  <style>
+    :root{font-family:Inter,Segoe UI,sans-serif;color:#f3e9e5;background:#1c1215;font-synthesis:none;text-rendering:optimizeLegibility}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;padding:28px;background:radial-gradient(ellipse at 50% 0,#54202e 0,transparent 58%),#1c1215}
+    main{width:min(100%,430px);padding:34px;border:1px solid #53363c;background:rgba(37,24,28,.96);box-shadow:0 28px 80px #0006}
+    .mark{width:48px;height:48px;border-radius:16px;display:grid;place-items:center;background:#a84953;color:#2a1219;font:700 30px Georgia,serif}
+    .eyebrow{margin:25px 0 10px;color:#d08b8b;font-size:10px;letter-spacing:2px;font-weight:700}
+    h1{margin:0;font:500 37px/1.05 Georgia,serif;letter-spacing:-1.2px}h1 em{color:#d88d91;font-weight:400}
+    p{color:#b7a3a1;font-size:13px;line-height:1.7;margin:15px 0 22px}
+    label{display:block;margin:0 0 8px;font-size:11px;font-weight:650}
+    input{width:100%;height:48px;padding:0 13px;border:1px solid #60434a;background:#1b1215;color:#f3e9e5;font:13px inherit;outline:none}
+    input:focus{border-color:#d2747b;box-shadow:0 0 0 3px #d2747b26}
+    button{width:100%;height:48px;margin-top:14px;border:0;background:#a84953;color:white;font-size:12px;font-weight:700;cursor:pointer}
+    button:hover{background:#bd606a}button:disabled{opacity:.6;cursor:wait}
+    .hint{margin:13px 0 0;font-size:10px}.status{min-height:19px;margin:12px 0 0;color:#e3aaa6;font-size:11px}
+    @media(max-width:480px){main{padding:25px}}
+  </style>
+</head>
+<body>
+  <main>
+    <div class="mark" aria-hidden="true">L</div>
+    <div class="eyebrow">LANGUA · WINDOWS PLAYER</div>
+    <h1>Connect to <em>your lessons.</em></h1>
+    <p>Enter the address of your Langua site. It is saved on this computer and used each time you open the player.</p>
+    <form id="setup-form">
+      <label for="site-url">Langua website address</label>
+      <input id="site-url" type="url" autocomplete="url" required placeholder="https://your-site.netlify.app">
+      <button type="submit">Open Langua Player</button>
+      <p class="hint">For local development, use http://localhost:5173.</p>
+      <p id="status" class="status" role="status"></p>
+    </form>
+  </main>
+  <script>
+    const form = document.getElementById('setup-form')
+    const input = document.getElementById('site-url')
+    const button = form.querySelector('button')
+    const status = document.getElementById('status')
+    window.languaSetup.loadSiteUrl().then(value => { if (value) input.value = value })
+    form.addEventListener('submit', async event => {
+      event.preventDefault()
+      button.disabled = true
+      status.textContent = ''
+      try { await window.languaSetup.saveSiteUrl(input.value) }
+      catch (error) { status.textContent = error.message || 'Could not open the Langua site.'; button.disabled = false }
+    })
+  </script>
+</body>
+</html>

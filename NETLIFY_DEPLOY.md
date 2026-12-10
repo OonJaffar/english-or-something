@@ -22,6 +22,8 @@ Add these in the Netlify site’s Environment Variables settings with the Functi
 
 `SUPABASE_STORAGE_TUS_ENDPOINT` is optional. Set it only if your Supabase project uses a custom Storage endpoint; otherwise the code derives the recommended resumable-upload endpoint from `SUPABASE_URL`.
 
+`VITE_PLAYER_DOWNLOAD_URL` is an optional build-scoped public URL for the Windows player installer. Set it after hosting the installer at a URL that ordinary site visitors can access. The main GitHub repository is private, so its release assets are not public downloads.
+
 Do not put any of these secrets in `netlify.toml`, frontend source, or a committed `.env` file. Netlify does not read local `.env` files during a hosted build. The repository ignores `.env` and other local environment files.
 
 ## Local development
@@ -37,6 +39,12 @@ The Netlify build command is `npm run build`. The publish directory is `dist`. T
 Netlify’s buffered Function request limit is 6 MB, with a 4.5 MB effective binary limit. The admin page therefore asks the API for a time-limited upload token, then sends image and MP4 bytes directly to Supabase Storage using resumable TUS uploads. Large video files do not pass through a Function.
 
 The API issues short-lived signed video URLs after checking access. Signed URLs can be copied while valid, and no browser player can prevent all screen recording. Use a licensed DRM/video platform if that level of content control is required.
+
+## Windows player
+
+Lesson playback is available only inside the Langua Player desktop app. Run `npm run desktop:dist` on Windows to create `release/Langua-Player-Setup.exe`. Pushing a `player-v*` tag runs the GitHub Actions release workflow and attaches the installer to that private repository's release. To let normal site visitors download it, host a public copy and set `VITE_PLAYER_DOWNLOAD_URL` in Netlify's build environment.
+
+The app streams lessons instead of saving MP4 files to disk. Its Electron window uses Windows capture exclusion, which hides it from many standard capture APIs on Windows 10 version 2004 and newer. It is best-effort, not DRM: other capture methods, external cameras, and copied short-lived video links remain possible. The `/api/media` player header is also a client gate, not a security boundary.
 
 ## Migrating local data
 
