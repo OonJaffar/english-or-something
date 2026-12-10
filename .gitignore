@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-server/
+.netlify/
+*.tsbuildinfo
+.env
+.env.*
+!.env.example
+data/*.json
+uploads/
