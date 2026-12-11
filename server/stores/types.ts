@@ -1,7 +1,8 @@
 export type Role = 'student' | 'admin'
 export type Category = 'college' | 'school' | 'kindergartens'
 export type SafeUser = { id: string; name: string; email: string; role: Role; age?: number; courseIds?: string[] }
-export type UserRecord = SafeUser & { salt: string; passwordHash: string; courseIds: string[]; createdAt: string; guardianEmail?: string; policyAcceptedAt: string }
+export type ManagedAccount = { id: string; name: string; email: string; age?: number; createdAt: string; bannedAt: string | null }
+export type UserRecord = SafeUser & { salt: string; passwordHash: string; courseIds: string[]; createdAt: string; guardianEmail?: string; policyAcceptedAt: string; bannedAt?: string }
 export type PendingRegistration = { name: string; email: string; salt: string; passwordHash: string; createdAt: string; policyAcceptedAt: string; expiresAt: string }
 export type LessonRecord = { id: string; title: string; videoPath: string; createdAt: string; position: number }
 export type CourseRecord = { id: string; title: string; category: Category; thumbnailPath: string; lessons: LessonRecord[]; createdAt: string }
@@ -17,6 +18,8 @@ export interface CourseStore {
   videoUrl(path: string): Promise<string | null>
   findUserByEmail(email: string): Promise<UserRecord | null>
   findUserById(id: string): Promise<UserRecord | null>
+  listManagedAccounts(): Promise<ManagedAccount[]>
+  setUserBanned(id: string, banned: boolean): Promise<boolean>
   createUser(user: UserRecord): Promise<void>
   deleteUser(id: string): Promise<void>
   savePendingRegistration(ticketHash: string, pending: PendingRegistration): Promise<void>

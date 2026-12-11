@@ -8,6 +8,7 @@ create table if not exists public.student_accounts (
   password_hash text not null,
   age integer not null check (age between 5 and 120),
   guardian_email text,
+  banned_at timestamptz,
   created_at timestamptz not null default now(),
   policy_accepted_at timestamptz not null
 );

@@ -24,6 +24,10 @@ Add these in the Netlify site’s Environment Variables settings with the Functi
 
 The desktop-app dialog links directly to the `player-v1.0.3` GitHub Release asset and shows the supplied SHA-256 checksum. The release is in the private GitHub repository, so ordinary site visitors without repository read access cannot download it.
 
+For existing Supabase projects, run `supabase/migrations/003_account_moderation.sql` in the Supabase SQL Editor before using publisher account moderation. New projects get the `banned_at` column from `supabase/schema.sql`.
+
+Create a Cloudflare Turnstile widget for the website's hostname. Add both `TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` to Netlify's Function environment; the secret stays server-side. The app serves the public site key to the registration/sign-in dialog and verifies each token on the server. Supabase-backed deployments refuse to start without both keys. Local file-backed development can leave both unset; setting only one makes the API refuse to start.
+
 Do not put any of these secrets in `netlify.toml`, frontend source, or a committed `.env` file. Netlify does not read local `.env` files during a hosted build. The repository ignores `.env` and other local environment files.
 
 ## Local development
@@ -45,6 +49,8 @@ Each one-time course code grants the account a full-course entitlement. The firs
 ## Windows player
 
 The Electron player loads this site's own React application in a separate Windows window. The player uses the existing API for account creation, sign-in, course code redemption, entitlement checks, uploads, and lesson streaming. This preserves the existing cookie session and server-side Supabase access rules. The desktop package contains no Supabase service-role key and does not need Supabase keys of its own; keep `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, and `SUPABASE_PUBLISHABLE_KEY` in the Netlify Function environment as described above.
+
+The website's **I have Langua** action opens the `langua://open` Windows protocol. The installer registers this protocol and the app focuses its open player/setup window when the link is clicked. Browsers cannot reliably detect whether the app is installed, so the action is shown with an explanatory label. Build and install an updated Windows installer before expecting this action to work; previously released builds do not register the protocol.
 
 ### Run the Windows player locally
 

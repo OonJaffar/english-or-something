@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import AdminAccounts from './AdminAccounts'
 import { Upload as TusUpload } from 'tus-js-client'
 import { ArrowRight, Check, Download, LogOut, Plus, ShieldCheck, Trash2, Upload, Video } from 'lucide-react'
 
@@ -211,6 +212,7 @@ export default function AdminDialog({ courses, onClose, onUpdated, onSignOut }: 
       {message && <p className="form-success"><Check size={15} /> {message}</p>}
       {!!codes.length && <div className="codes-box"><div><span className="form-kicker">SAVE THIS BATCH NOW</span><h3>{codesFor}</h3><p>{codes.length.toLocaleString()} single-use codes generated. Each unlocks the full course for one account. Codes are shown only once.</p></div><button className="button button-red" onClick={() => downloadCodes(codesFor, codes)}><Download size={16} /> Download batch</button><div className="code-preview">{codes.slice(0, 12).map((code, index) => <code key={index}>{code}</code>)}{codes.length > 12 && <span>+ {codes.length - 12} more in download</span>}</div></div>}
       <div className="admin-course-list"><span className="form-kicker">YOUR COURSES</span>{courses.length ? courses.map(course => <div className="admin-course-row" key={course.id}><span>{course.title}</span><small>{course.lessonCount} lessons · {course.category}</small><button className="course-delete" disabled={busy} onClick={() => void removeCourse(course)} aria-label={'Delete ' + course.title}><Trash2 size={14} /> Delete</button></div>) : <p>No courses yet. Your first one can start above.</p>}</div>
+      <AdminAccounts />
       <p className="admin-warning">Signed video links expire, but no website can reliably stop all screen recording or copying.</p>
     </div>
   </div>

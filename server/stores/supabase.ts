@@ -21,7 +21,8 @@ function mapUser(row: any, courseIds: string[] = []): UserRecord {
     passwordHash: row.password_hash,
     createdAt: row.created_at,
     guardianEmail: row.guardian_email || undefined,
-    policyAcceptedAt: row.policy_accepted_at
+    policyAcceptedAt: row.policy_accepted_at,
+    bannedAt: row.banned_at || undefined
   }
 }
 
@@ -96,6 +97,15 @@ export function createSupabaseStore(): CourseStore {
       const access = await client.from('course_entitlements').select('course_id').eq('user_id', id)
       const entitlements = check(access.data || [], access.error) as Array<{ course_id: string }>
       return mapUser(row, entitlements.map(item => item.course_id))
+    },
+    listManagedAccounts: async () => {
+      const response = await client.from('student_accounts').select('id,name,email,age,created_at,banned_at').order('created_at', { ascending: false })
+      const rows = check(response.data || [], response.error) as any[]
+      return rows.map(row => ({ id: row.id, name: row.name, email: row.email, age: row.age, createdAt: row.created_at, bannedAt: row.banned_at || null }))
+    },
+    setUserBanned: async (id, banned) => {
+      const response = await client.from('student_accounts').update({ banned_at: banned ? new Date().toISOString() : null }).eq('id', id).select('id').maybeSingle()
+      return Boolean(check(response.data, response.error))
     },
     createUser: async user => {
       const response = await client.from('student_accounts').insert({

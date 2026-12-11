@@ -10,6 +10,10 @@ files:
   - '!**/*.map'
 asar: true
 win:
+  protocols:
+    - name: Langua Player
+      schemes:
+        - langua
   target:
     - target: nsis
       arch:

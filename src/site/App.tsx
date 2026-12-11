@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import AdminDialog from './AdminDialog'
+import TurnstileWidget from './TurnstileWidget'
 import { LessonPlayer, PlayerLibrary } from './DesktopPlayer'
 import { ArrowRight, Baby, BookOpen, Check, ClipboardList, Download, GraduationCap, KeyRound, LockKeyhole, LogOut, Mail, Menu, Moon, Palette, Play, ShieldCheck, Sun, Trash2, UserRound, Video, X } from 'lucide-react'
 
@@ -45,6 +46,7 @@ function App() {
   const [playerRequired, setPlayerRequired] = useState(false)
   const [settingsTab, setSettingsTab] = useState<SettingsTab>('look')
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [turnstileSiteKey, setTurnstileSiteKey] = useState('')
   const [theme, setTheme] = useState<'light' | 'dark'>(() => desktopPlayer ? (localStorage.getItem('eos-theme') === 'light' ? 'light' : 'dark') : localStorage.getItem('eos-theme') === 'dark' ? 'dark' : 'light')
   const [pageError, setPageError] = useState('')
 
@@ -61,8 +63,12 @@ function App() {
 
   async function refresh() {
     try {
-      const [me, list] = await Promise.all([api<{ user: User | null }>('/api/me'), api<PublicCourse[]>('/api/courses')])
-      setUser(me.user); setCourses(list)
+      const [me, list, runtime] = await Promise.all([
+        api<{ user: User | null }>('/api/me'),
+        api<PublicCourse[]>('/api/courses'),
+        api<{ turnstileSiteKey: string | null }>('/api/runtime')
+      ])
+      setUser(me.user); setCourses(list); setTurnstileSiteKey(runtime.turnstileSiteKey || '')
     } catch { setPageError('We could not reach the lesson library. Please refresh in a moment.') }
   }
   async function openCourse(id: string) {
@@ -104,35 +110,37 @@ function App() {
     <footer className="site-footer"><a className="brand footer-brand" href="#top" onClick={event => { event.preventDefault(); jumpTo('top') }}><BrandMark small /><span>English <i>or something</i></span></a><div className="footer-right"><button onClick={() => { setSettingsTab('privacy'); setSettingsOpen(true) }}>Privacy & settings</button><span>© {new Date().getFullYear()} English or something</span></div><p className="student-credit">made by your loving students : Oon &amp; Aoun</p></footer>
     </>}
     {pageError && <div className="toast" role="status"><span>{pageError}</span><button onClick={() => setPageError('')} aria-label="Dismiss"><X size={15} /></button></div>}
-    {authMode && <AuthDialog mode={authMode} onMode={setAuthMode} onClose={() => setAuthMode(null)} onSuccess={async signedIn => { setUser(signedIn); setAuthMode(null); await refresh(); setPageError('You’re in. Welcome to the lesson space.') }} />}
+    {authMode && <AuthDialog mode={authMode} onMode={setAuthMode} captchaSiteKey={turnstileSiteKey} onClose={() => setAuthMode(null)} onSuccess={async signedIn => { setUser(signedIn); setAuthMode(null); await refresh(); setPageError('You’re in. Welcome to the lesson space.') }} />}
     {profileOpen && user && <ProfileDialog user={user} courses={courses.filter(course => user.courseIds?.includes(course.id))} onClose={() => setProfileOpen(false)} onSignOut={() => void signOut()} onOpenCourse={id => { setProfileOpen(false); void openCourse(id) }} onDelete={async () => { await api('/api/account', { method: 'DELETE' }); setUser(null); setProfileOpen(false); await refresh(); setPageError('Your account was deleted.') }} onExport={async () => { const data = await api<unknown>('/api/account/export'); downloadFile('english-or-something-account.json', JSON.stringify(data, null, 2), 'application/json') }} />}
     {settingsOpen && <SettingsDialog tab={settingsTab} setTab={setSettingsTab} theme={theme} setTheme={setTheme} user={user} onClose={() => setSettingsOpen(false)} onSignIn={() => { setSettingsOpen(false); setAuthMode('login') }} onDelete={async () => { await api('/api/account', { method: 'DELETE' }); setUser(null); setSettingsOpen(false); await refresh(); setPageError('Your account was deleted.') }} onExport={async () => { const data = await api<unknown>('/api/account/export'); downloadFile('english-or-something-account.json', JSON.stringify(data, null, 2), 'application/json') }} />}
     {adminOpen && user?.role === 'admin' && <AdminDialog courses={courses} onClose={() => setAdminOpen(false)} onUpdated={refresh} onSignOut={() => void signOut()} />}
     {selectedCourse && <CourseDialog course={selectedCourse} user={user} onClose={() => setSelectedCourse(null)} onRedeemed={async () => { await refresh(); await openCourse(selectedCourse.id) }} onPlay={lesson => { if (!desktopPlayer) { setPlayerRequired(true); return } if (!user) { setAuthMode('login'); return } setActiveVideo({ courseTitle: selectedCourse.title, lessons: selectedCourse.lessons.filter(item => item.available), lessonId: lesson.id }) }} onSignIn={() => { setSelectedCourse(null); setAuthMode('login') }} />}
-    {playerRequired && <div className="overlay" role="dialog" aria-modal="true" aria-label="Langua Player required" onClick={() => setPlayerRequired(false)}><div className="dialog player-required-dialog" onClick={event => event.stopPropagation()}><button className="dialog-close" onClick={() => setPlayerRequired(false)} aria-label="Close">×</button><span className="publisher-icon"><ShieldCheck size={19} /></span><span className="dialog-eyebrow">LESSONS OPEN IN THE DESKTOP APP</span><h2>Watch with the <em>Langua Player.</em></h2><p>The website does not play lesson videos. Langua Player streams lessons in a Windows app and asks for this site address the first time it opens.</p><a className="button button-red button-wide player-download" href={playerDownloadUrl}><Download size={16} /> Download Langua Player</a><p className="player-download-checksum"><span>SHA-256</span><code>a763c479ec5b550f6654faa965c0ab62d21ff978bcf0f3a0f47410d7e2fcd933</code></p><p className="player-protection-note">Capture exclusion is best-effort on Windows 10 version 2004 and newer. Some recording tools or an external camera may still capture the screen.</p></div></div>}
+    {playerRequired && <div className="overlay" role="dialog" aria-modal="true" aria-label="Langua Player required" onClick={() => setPlayerRequired(false)}><div className="dialog player-required-dialog" onClick={event => event.stopPropagation()}><button className="dialog-close" onClick={() => setPlayerRequired(false)} aria-label="Close">×</button><span className="publisher-icon"><ShieldCheck size={19} /></span><span className="dialog-eyebrow">LESSONS OPEN IN THE DESKTOP APP</span><h2>Watch with the <em>Langua Player.</em></h2><p>The website does not play lesson videos. Langua Player streams lessons in a Windows app and asks for this site address the first time it opens.</p><a className="button button-red button-wide player-download" href={playerDownloadUrl}><Download size={16} /> Download Langua Player</a><p className="player-download-checksum"><span>SHA-256</span><code>a763c479ec5b550f6654faa965c0ab62d21ff978bcf0f3a0f47410d7e2fcd933</code></p><p className="player-protection-note">Capture exclusion is best-effort on Windows 10 version 2004 and newer. Some recording tools or an external camera may still capture the screen.</p><a className="player-open-link" href="langua://open"><span><strong>I have Langua</strong><small>Open the installed Windows app</small></span><ArrowRight size={16} /></a></div></div>}
     {activeVideo && user && <LessonPlayer courseTitle={activeVideo.courseTitle} lessons={activeVideo.lessons} lessonId={activeVideo.lessonId} learnerName={user.name} onSelect={lessonId => setActiveVideo(current => current ? { ...current, lessonId } : current)} onClose={() => { setActiveVideo(null); setSelectedCourse(null) }} />}
   </div>
 }
 
-function AuthDialog({ mode, onMode, onClose, onSuccess }: { mode: AuthMode; onMode: (mode: AuthMode) => void; onClose: () => void; onSuccess: (user: User) => void }) {
+function AuthDialog({ mode, onMode, captchaSiteKey, onClose, onSuccess }: { mode: AuthMode; onMode: (mode: AuthMode) => void; captchaSiteKey: string; onClose: () => void; onSuccess: (user: User) => void }) {
   const [step, setStep] = useState<'credentials' | 'age'>('credentials')
   const [name, setName] = useState(''); const [email, setEmail] = useState(''); const [identity, setIdentity] = useState('')
   const [password, setPassword] = useState(''); const [confirm, setConfirm] = useState(''); const [accepted, setAccepted] = useState(false); const [ticket, setTicket] = useState('')
   const [age, setAge] = useState(''); const [guardianEmail, setGuardianEmail] = useState(''); const [guardianConfirmed, setGuardianConfirmed] = useState(false)
+  const [captchaToken, setCaptchaToken] = useState(''); const [captchaReset, setCaptchaReset] = useState(0)
   const [error, setError] = useState(''); const [busy, setBusy] = useState(false)
 
   async function submitCredentials(event: FormEvent) {
     event.preventDefault(); setError('')
     if (mode === 'create' && password !== confirm) { setError('Those passwords do not match yet.'); return }
     if (mode === 'create' && !accepted) { setError('Please read and accept the privacy and use notice.'); return }
+    if (captchaSiteKey && !captchaToken) { setError('Complete the security check before continuing.'); return }
     setBusy(true)
     try {
       if (mode === 'login') {
-        const result = await api<{ user: User }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ identity, password }) }); onSuccess(result.user)
+        const result = await api<{ user: User }>('/api/auth/login', { method: 'POST', body: JSON.stringify({ identity, password, captchaToken: captchaToken || undefined }) }); onSuccess(result.user)
       } else {
-        const result = await api<{ ticket: string }>('/api/auth/register/start', { method: 'POST', body: JSON.stringify({ name, email, password, acceptPolicy: true }) }); setTicket(result.ticket); setStep('age')
+        const result = await api<{ ticket: string }>('/api/auth/register/start', { method: 'POST', body: JSON.stringify({ name, email, password, acceptPolicy: true, captchaToken: captchaToken || undefined }) }); setTicket(result.ticket); setStep('age')
       }
-    } catch (caught) { setError((caught as Error).message) } finally { setBusy(false) }
+    } catch (caught) { setError((caught as Error).message) } finally { setBusy(false); if (captchaSiteKey) { setCaptchaToken(''); setCaptchaReset(value => value + 1) } }
   }
   async function submitAge(event: FormEvent) {
     event.preventDefault(); setError(''); const ageNumber = Number(age)
@@ -149,6 +157,7 @@ function AuthDialog({ mode, onMode, onClose, onSuccess }: { mode: AuthMode; onMo
       {mode === 'create' ? <><label>Your name<input autoComplete="name" value={name} onChange={event => setName(event.target.value)} required minLength={2} maxLength={70} placeholder="Name" /></label><label>Email address<input autoComplete="email" type="email" value={email} onChange={event => setEmail(event.target.value)} required placeholder="you@example.com" /></label></> : <label>Profile name or email<input autoComplete="username" value={identity} onChange={event => setIdentity(event.target.value)} required placeholder="Your name or email" /></label>}
       <label>Password<input autoComplete={mode === 'login' ? 'current-password' : 'new-password'} type="password" value={password} onChange={event => setPassword(event.target.value)} required minLength={mode === 'create' ? 8 : 1} maxLength={120} placeholder={mode === 'create' ? 'At least 8 characters' : 'Your password'} /></label>
       {mode === 'create' && <><label>Confirm password<input autoComplete="new-password" type="password" value={confirm} onChange={event => setConfirm(event.target.value)} required minLength={8} maxLength={120} placeholder="Enter it once more" /></label><label className="check-label"><input type="checkbox" checked={accepted} onChange={event => setAccepted(event.target.checked)} /><span>I agree to the <button type="button" className="inline-link" onClick={() => window.dispatchEvent(new CustomEvent('open-privacy'))}>privacy and use notice</button>. This starter text needs local review.</span></label></>}
+      {captchaSiteKey && <TurnstileWidget key={captchaReset} siteKey={captchaSiteKey} action={mode === 'login' ? 'login' : 'register'} onToken={setCaptchaToken} />}
       {error && <p className="form-error">{error}</p>}<button className="button button-red button-wide" disabled={busy}>{busy ? 'Please wait…' : mode === 'login' ? 'Sign in' : 'Create account'} <ArrowRight size={16} /></button>
     </form> : <form className="dialog-form" onSubmit={event => void submitAge(event)}><p className="form-explainer">We ask for your age in years, not your full date of birth.</p><label>Your age<input inputMode="numeric" type="number" min="5" max="120" step="1" value={age} onChange={event => setAge(event.target.value)} required placeholder="Age in years" /></label>
       {Number(age) > 0 && Number(age) < 18 && <div className="guardian-box"><span className="guardian-title">Parent or guardian step</span><p>If the learner is under 18, a parent or guardian needs to complete this step and oversee the account.</p><label>Parent or guardian email<input type="email" value={guardianEmail} onChange={event => setGuardianEmail(event.target.value)} required placeholder="adult@example.com" /></label><label className="check-label"><input type="checkbox" checked={guardianConfirmed} onChange={event => setGuardianConfirmed(event.target.checked)} /><span>I am the learner’s parent or guardian and confirm I oversee this account.</span></label></div>}

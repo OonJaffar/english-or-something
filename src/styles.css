@@ -306,7 +306,35 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .player-download-checksum>span{flex:none;color:var(--muted);font-weight:650}
 .player-download-checksum code{min-width:0;overflow-wrap:anywhere;color:var(--ink);font:8px/1.6 ui-monospace,Consolas,monospace}
 .player-required-dialog .player-protection-note{margin:13px 0 0;padding-top:12px;border-top:1px solid var(--line);font-size:8px}
+.player-open-link{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:13px;padding:11px 12px;border:1px solid var(--line);color:var(--red);transition:border-color .2s,background .2s}
+.player-open-link:hover{border-color:#bd777b;background:var(--soft)}
+.player-open-link>span{display:grid;gap:3px}
+.player-open-link strong{font-size:10px}
+.player-open-link small{color:var(--muted);font-size:8px}
+.turnstile-wrap{display:grid;gap:5px;justify-items:start;min-height:66px;padding:4px 0}
+.turnstile-slot{min-height:62px;max-width:100%;overflow:hidden}
+.admin-account-management{margin-top:21px;padding:16px;border:1px solid var(--line);background:var(--surface)}
+.admin-account-heading{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.admin-account-heading h3{margin:6px 0 0;font:20px Georgia,serif}
+.admin-account-refresh{width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--line);background:var(--paper);color:var(--red);cursor:pointer}
+.admin-account-refresh:disabled{opacity:.5;cursor:wait}
+.admin-account-intro,.admin-account-footnote{font-size:8px;line-height:1.6;color:var(--muted)}
+.admin-account-list{display:grid;border-top:1px solid var(--line)}
+.admin-account-row{display:grid;grid-template-columns:32px minmax(0,1fr) auto;align-items:center;gap:8px 10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.admin-account-avatar{width:30px;height:30px;display:grid;place-items:center;background:var(--red-soft);color:var(--red)}
+.admin-account-details{display:grid;gap:3px;min-width:0}
+.admin-account-details strong{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:9px}
+.admin-account-details>span,.admin-account-details small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font-size:8px}
+.admin-account-status{grid-column:2;grid-row:2;width:max-content;padding:4px 6px;background:var(--red-soft);color:var(--red);font-size:7px;font-weight:700;text-transform:uppercase;letter-spacing:.6px}
+.admin-account-actions{display:flex;align-items:center;gap:6px}
+.admin-account-actions button{display:flex;align-items:center;gap:5px;padding:6px 8px;border:1px solid var(--line);background:transparent;color:var(--red);font-size:8px;cursor:pointer}
+.admin-account-actions button:disabled{opacity:.45;cursor:wait}
+.admin-account-actions .admin-account-remove{border-color:#dfb5b3;color:#a32939}
+.admin-account-banned{background:color-mix(in srgb,var(--red-soft) 38%,transparent)}
+.admin-account-empty{padding:12px;background:var(--paper);color:var(--muted);font-size:9px}
+.admin-account-footnote{margin:10px 0 0}
 @media(max-width:700px){.admin-course-list .admin-course-row{grid-template-columns:minmax(0,1fr) auto;gap:7px}.admin-course-row>small{grid-column:1}.admin-course-row>.course-delete{grid-column:2;grid-row:1/3}}
+@media(max-width:700px){.admin-account-management{padding:12px}.admin-account-row{grid-template-columns:28px minmax(0,1fr);gap:8px}.admin-account-actions{grid-column:2;flex-wrap:wrap}.admin-account-status{grid-column:2;grid-row:auto}}
 
 .admin-code-form{margin-top:15px}
 .admin-code-form>p{margin:0;color:var(--muted);font-size:9px;line-height:1.6}

@@ -52,6 +52,18 @@ export async function createLocalStore(): Promise<CourseStore> {
     videoUrl: async () => null,
     findUserByEmail: async email => (await readData<UserRecord[]>('users.json', [])).find(user => user.email === email.toLowerCase()) || null,
     findUserById: async id => (await readData<UserRecord[]>('users.json', [])).find(user => user.id === id) || null,
+    listManagedAccounts: async () => (await readData<UserRecord[]>('users.json', [])).map(user => ({
+      id: user.id, name: user.name, email: user.email, age: user.age,
+      createdAt: user.createdAt, bannedAt: user.bannedAt || null
+    })).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
+    setUserBanned: async (id, banned) => {
+      const users = await readData<UserRecord[]>('users.json', [])
+      const user = users.find(item => item.id === id)
+      if (!user) return false
+      user.bannedAt = banned ? new Date().toISOString() : undefined
+      await writeData('users.json', users)
+      return true
+    },
     createUser: async user => {
       const users = await readData<UserRecord[]>('users.json', [])
       if (users.some(item => item.email === user.email)) throw new Error('An account with that email already exists.')

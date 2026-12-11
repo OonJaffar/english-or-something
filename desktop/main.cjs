@@ -106,6 +106,9 @@ function openPlayerWindow(siteUrl) {
   playerWindow.loadURL(siteUrl)
 }
 
+if (process.defaultApp && process.argv.length >= 2) app.setAsDefaultProtocolClient('langua', process.execPath, [path.resolve(process.argv[1])])
+else app.setAsDefaultProtocolClient('langua')
+
 ipcMain.handle('setup:load-site-url', async event => {
   if (!event.senderFrame?.url.startsWith('file:')) return ''
   return readSiteUrl()
@@ -125,8 +128,15 @@ if (!hasLock) {
   app.quit()
 } else {
   app.on('second-instance', () => {
-    if (playerWindow && !playerWindow.isDestroyed()) playerWindow.focus()
-    else openSetupWindow()
+    if (playerWindow && !playerWindow.isDestroyed()) {
+      if (playerWindow.isMinimized()) playerWindow.restore()
+      playerWindow.focus()
+    } else if (setupWindow && !setupWindow.isDestroyed()) {
+      if (setupWindow.isMinimized()) setupWindow.restore()
+      setupWindow.focus()
+    } else {
+      void readSiteUrl().then(siteUrl => siteUrl ? openPlayerWindow(siteUrl) : openSetupWindow())
+    }
   })
   app.whenReady().then(async () => {
     Menu.setApplicationMenu(null)

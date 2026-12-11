@@ -11,9 +11,10 @@ import type { Category, CourseRecord, CourseStore, LessonRecord, SafeUser, UserR
 type AuthRequest = Request & { auth?: SafeUser }
 const adminName = 'T.Suhaib nabeel'
 const adminId = 'english-or-something-publisher'
-const studentSchema = z.object({ name: z.string().trim().min(2).max(70), email: z.string().trim().email().max(160), password: z.string().min(8).max(120), acceptPolicy: z.literal(true) })
+const studentSchema = z.object({ name: z.string().trim().min(2).max(70), email: z.string().trim().email().max(160), password: z.string().min(8).max(120), acceptPolicy: z.literal(true), captchaToken: z.string().max(2048).optional() })
 const registerFinishSchema = z.object({ ticket: z.string().min(30).max(80), age: z.number().int().min(5).max(120), guardianEmail: z.union([z.string().trim().email().max(160), z.literal('')]).optional(), guardianConfirmed: z.boolean().optional() })
-const loginSchema = z.object({ identity: z.string().trim().min(2).max(160), password: z.string().min(1).max(120) })
+const loginSchema = z.object({ identity: z.string().trim().min(2).max(160), password: z.string().min(1).max(120), captchaToken: z.string().max(2048).optional() })
+const accountBanSchema = z.object({ banned: z.boolean() })
 const courseSchema = z.object({ title: z.string().trim().min(3).max(100), category: z.enum(['college', 'school', 'kindergartens']), codeCount: z.coerce.number().int().min(0).max(10000).default(0), thumbnailPath: z.string().optional() })
 const codeBatchSchema = z.object({ codeCount: z.coerce.number().int().min(1).max(10000) })
 const lessonSchema = z.object({ title: z.string().trim().min(2).max(100), videoPath: z.string().optional() })
@@ -41,8 +42,27 @@ export function createApp(store: CourseStore) {
   if (!adminPassword) throw new Error('Set ADMIN_PASSWORD in .env or Netlify Environment Variables.')
   const sessionSecret = process.env.SESSION_SECRET || (store.driver === 'file' ? 'local-development-session-secret-change-before-deploy' : '')
   if (sessionSecret.length < 32) throw new Error('Set SESSION_SECRET to at least 32 characters for Supabase deployment.')
+  const turnstileSiteKey = process.env.TURNSTILE_SITE_KEY?.trim() || ''
+  const turnstileSecretKey = process.env.TURNSTILE_SECRET_KEY?.trim() || ''
+  if (Boolean(turnstileSiteKey) !== Boolean(turnstileSecretKey)) throw new Error('Set both TURNSTILE_SITE_KEY and TURNSTILE_SECRET_KEY, or leave both unset.')
+  if (store.driver === 'supabase' && !turnstileSiteKey) throw new Error('Configure Cloudflare Turnstile keys before using Supabase storage.')
   const adminSalt = randomBytes(16)
   const adminHash = scryptSync(adminPassword, adminSalt, 64)
+
+  async function verifyTurnstile(token: string | undefined, action: 'register' | 'login', hostname: string, remoteIp: string | undefined) {
+    if (!turnstileSecretKey) return true
+    if (!token) return false
+    const body = new URLSearchParams({ secret: turnstileSecretKey, response: token, idempotency_key: randomUUID() })
+    if (remoteIp) body.set('remoteip', remoteIp)
+    try {
+      const response = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', {
+        method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body, signal: AbortSignal.timeout(8000)
+      })
+      if (!response.ok) return false
+      const result = await response.json() as { success?: boolean; action?: string; hostname?: string }
+      return result.success === true && result.action === action && result.hostname?.toLowerCase() === hostname.toLowerCase()
+    } catch { return false }
+  }
 
   app.disable('x-powered-by')
   app.set('trust proxy', 1)
@@ -65,7 +85,7 @@ export function createApp(store: CourseStore) {
       return { id: adminId, name: adminName, email: '', role: 'admin', courseIds: [] }
     }
     const record = await store.findUserById(claims.id)
-    return record ? safeUser(record) : undefined
+    return record && !record.bannedAt ? safeUser(record) : undefined
   }
 
   async function requireAuth(req: AuthRequest, res: Response, next: NextFunction) {
@@ -131,7 +151,7 @@ export function createApp(store: CourseStore) {
   const localVideoUpload = store.driver === 'file' ? videoUpload.single('file') : (_req: Request, _res: Response, next: NextFunction) => next()
 
   app.get('/api/health', (_req, res) => res.json({ status: 'ok', service: 'english-or-something', storage: store.driver }))
-  app.get('/api/runtime', (_req, res) => res.json({ storage: store.driver }))
+  app.get('/api/runtime', (_req, res) => res.json({ storage: store.driver, turnstileSiteKey: turnstileSiteKey || null }))
   app.get('/api/me', async (req, res, next) => {
     try { res.json({ user: await sessionUser(req) || null }) } catch (error) { next(error) }
   })
@@ -139,6 +159,7 @@ export function createApp(store: CourseStore) {
   app.post('/api/auth/register/start', authRateLimit, async (req, res, next) => {
     const parsed = studentSchema.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'Add your name, a valid email, a password of at least 8 characters, and accept the privacy notice.' })
+    if (!await verifyTurnstile(parsed.data.captchaToken, 'register', req.hostname, req.ip)) return res.status(400).json({ error: 'Complete the verification and try again.' })
     try {
       const name = parsed.data.name.replace(/\s+/g, ' ')
       if (name.toLocaleLowerCase() === adminName.toLocaleLowerCase()) return res.status(409).json({ error: 'That profile name is reserved.' })
@@ -180,6 +201,7 @@ export function createApp(store: CourseStore) {
   app.post('/api/auth/login', authRateLimit, async (req, res, next) => {
     const parsed = loginSchema.safeParse(req.body)
     if (!parsed.success) return res.status(400).json({ error: 'Enter your profile name or email and password.' })
+    if (!await verifyTurnstile(parsed.data.captchaToken, 'login', req.hostname, req.ip)) return res.status(400).json({ error: 'Complete the verification and try again.' })
     try {
       const identity = parsed.data.identity.trim().toLowerCase()
       if (identity === adminName.toLowerCase()) {
@@ -191,6 +213,7 @@ export function createApp(store: CourseStore) {
       }
       const record = await store.findUserByEmail(identity)
       if (!record || !matchPassword(parsed.data.password, record.salt, record.passwordHash)) return res.status(401).json({ error: 'The profile name or password is not correct.' })
+      if (record.bannedAt) return res.status(403).json({ error: 'This account is suspended. Contact the publisher for help.' })
       const user = safeUser(record)
       setSessionCookie(res, user, sessionSecret)
       return res.json({ user })
@@ -200,6 +223,31 @@ export function createApp(store: CourseStore) {
   app.post('/api/auth/logout', (_req, res) => {
     clearSessionCookie(res)
     res.json({ ok: true })
+  })
+
+  app.get('/api/admin/accounts', requireAdmin, async (_req, res, next) => {
+    try { return res.json(await store.listManagedAccounts()) } catch (error) { return next(error) }
+  })
+
+  app.post('/api/admin/accounts/:id/ban', requireAdmin, async (req, res, next) => {
+    const id = z.string().uuid().safeParse(routeParam(req.params.id))
+    const parsed = accountBanSchema.safeParse(req.body)
+    if (!id.success || !parsed.success) return res.status(400).json({ error: 'Choose a valid student account action.' })
+    try {
+      const updated = await store.setUserBanned(id.data, parsed.data.banned)
+      if (!updated) return res.status(404).json({ error: 'Student account not found.' })
+      return res.json({ ok: true })
+    } catch (error) { return next(error) }
+  })
+
+  app.delete('/api/admin/accounts/:id', requireAdmin, async (req, res, next) => {
+    const id = z.string().uuid().safeParse(routeParam(req.params.id))
+    if (!id.success) return res.status(400).json({ error: 'Choose a valid student account.' })
+    try {
+      if (!await store.findUserById(id.data)) return res.status(404).json({ error: 'Student account not found.' })
+      await store.deleteUser(id.data)
+      return res.json({ ok: true })
+    } catch (error) { return next(error) }
   })
 
   app.get('/api/courses', async (_req, res, next) => {
