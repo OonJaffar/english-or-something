@@ -22,7 +22,7 @@ Add these in the Netlify site’s Environment Variables settings with the Functi
 
 `SUPABASE_STORAGE_TUS_ENDPOINT` is optional. Set it only if your Supabase project uses a custom Storage endpoint; otherwise the code derives the recommended resumable-upload endpoint from `SUPABASE_URL`.
 
-`VITE_PLAYER_DOWNLOAD_URL` is an optional build-scoped public URL for the Windows player installer. Set it after hosting the installer at a URL that ordinary site visitors can access. The main GitHub repository is private, so its release assets are not public downloads.
+The desktop-app dialog links directly to the `player-v1.0.3` GitHub Release asset and shows the supplied SHA-256 checksum. The release is in the private GitHub repository, so ordinary site visitors without repository read access cannot download it.
 
 Do not put any of these secrets in `netlify.toml`, frontend source, or a committed `.env` file. Netlify does not read local `.env` files during a hosted build. The repository ignores `.env` and other local environment files.
 
@@ -86,7 +86,7 @@ git tag player-v1.0.0
 git push origin player-v1.0.0
 ```
 
-The tag starts `.github/workflows/player-release.yml`. Because the repository is private, its release asset is private too. For students to download the installer, place a copy at a public HTTPS file URL and set `VITE_PLAYER_DOWNLOAD_URL` to that URL in Netlify's build environment, then trigger a new site deploy. The existing "Watch with the Langua Player" dialog displays its download button when this variable is set.
+The tag starts `.github/workflows/player-release.yml`. The "Watch with the Langua Player" dialog links to the release asset and displays the provided SHA-256 value. Since the repository is private, students need GitHub read access to download it. To make it available to all students, publish the release from a public repository or host the installer at a public HTTPS URL and update the download link in `src/site/App.tsx`.
 
 The Electron window uses Windows capture exclusion on Windows 10 version 2004 and newer. It reduces capture in supported paths, but external cameras and some recording tools may still capture the screen. The `/api/media` player header is only a client gate; access is enforced by the signed-in API session and course entitlement.
 
