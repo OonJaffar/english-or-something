@@ -20,6 +20,8 @@ jobs:
       - run: npm ci
       - run: node node_modules/electron/install.js
       - run: npm run desktop:dist
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       - uses: softprops/action-gh-release@v2
         with:
           files: release/Langua-Player-Setup.exe
