@@ -45,6 +45,8 @@ export default function AdminDialog({ courses, onClose, onUpdated, onSignOut }: 
   const [title, setTitle] = useState('')
   const [category, setCategory] = useState<Category>('college')
   const [codeCount, setCodeCount] = useState('20')
+  const [codeCourse, setCodeCourse] = useState('')
+  const [extraCodeCount, setExtraCodeCount] = useState('20')
   const [thumbnail, setThumbnail] = useState<File | null>(null)
   const [lessonCourse, setLessonCourse] = useState('')
   const [lessonTitle, setLessonTitle] = useState('')
@@ -56,7 +58,11 @@ export default function AdminDialog({ courses, onClose, onUpdated, onSignOut }: 
   const [progress, setProgress] = useState<number | null>(null)
   const [busy, setBusy] = useState(false)
 
-  useEffect(() => { if (!lessonCourse && courses.length) setLessonCourse(courses[0].id) }, [courses, lessonCourse])
+  useEffect(() => {
+    if (courses.length && !courses.some(course => course.id === lessonCourse)) setLessonCourse(courses[0].id)
+    if (courses.length && !courses.some(course => course.id === codeCourse)) setCodeCourse(courses[0].id)
+    if (!courses.length) { setLessonCourse(''); setCodeCourse('') }
+  }, [courses, lessonCourse, codeCourse])
 
   async function requestUpload(kind: 'cover' | 'video', file: File, courseId?: string) {
     return api<UploadMode>('/api/admin/uploads/sign', { method: 'POST', body: JSON.stringify({ kind, fileName: file.name, contentType: file.type || (kind === 'video' ? 'video/mp4' : 'application/octet-stream'), size: file.size, courseId }) })
@@ -91,10 +97,29 @@ export default function AdminDialog({ courses, onClose, onUpdated, onSignOut }: 
       setTitle('')
       setThumbnail(null)
       setProgress(null)
-      setMessage('Course created. Save this code list now; codes are shown only once.')
+      setMessage(result.codes.length ? 'Course created. Save this code batch now; codes are shown only once.' : 'Course created. You can generate code batches for it any time.')
       await onUpdated()
     } catch (caught) {
       setProgress(null)
+      setError((caught as Error).message)
+    } finally { setBusy(false) }
+  }
+
+  async function addCodes(event: FormEvent) {
+    event.preventDefault()
+    setError('')
+    setMessage('')
+    setCodes([])
+    if (!codeCourse) { setError('Choose a course first.'); return }
+    setBusy(true)
+    try {
+      const result = await api<{ course: { id: string; title: string }; codes: string[] }>('/api/admin/courses/' + encodeURIComponent(codeCourse) + '/codes', {
+        method: 'POST', body: JSON.stringify({ codeCount: extraCodeCount })
+      })
+      setCodes(result.codes)
+      setCodesFor(result.course.title)
+      setMessage('New code batch created for the full course. Save it now; these codes are shown only once.')
+    } catch (caught) {
       setError((caught as Error).message)
     } finally { setBusy(false) }
   }
@@ -152,15 +177,16 @@ export default function AdminDialog({ courses, onClose, onUpdated, onSignOut }: 
       <button className="dialog-close" onClick={onClose} aria-label="Close">×</button>
       <div className="publisher-top"><span className="publisher-icon"><Upload size={19} /></span><span className="dialog-eyebrow">PUBLISHER SPACE</span><button className="signout-compact" onClick={onSignOut}><LogOut size={15} /> Sign out</button></div>
       <h2>Welcome, <em>T.Suhaib nabeel.</em></h2>
-      <p className="admin-intro">Create courses, prepare single-use codes, and add MP4 lessons. Only your publisher account can publish.</p>
+      <p className="admin-intro">Create courses, issue one-time codes that unlock each entire course, add more codes whenever you need them, and upload MP4 lessons.</p>
       <div className="admin-grid">
         <form className="admin-form" onSubmit={event => void createCourse(event)}>
           <span className="form-kicker">01 / NEW COURSE</span><h3>Set up a course</h3>
           <label>Course name<input value={title} onChange={event => setTitle(event.target.value)} required minLength={3} maxLength={100} placeholder="For example, English foundations" /></label>
           <label>Learning area<select value={category} onChange={event => setCategory(event.target.value as Category)}><option value="college">College</option><option value="school">School</option><option value="kindergartens">Kindergartens</option></select></label>
           <label>Course thumbnail<span className="file-input-wrap"><Upload size={15} />{thumbnail ? thumbnail.name : 'Choose JPG, PNG, or WebP'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={event => setThumbnail(event.target.files?.[0] || null)} /></span></label>
-          <label>Single-use codes <span className="label-hint">1–10,000</span><input type="number" min="1" max="10000" step="1" value={codeCount} onChange={event => setCodeCount(event.target.value)} required /></label>
-          <button className="button button-red button-wide" disabled={busy}>{busy ? 'Creating…' : 'Create course and codes'} <ArrowRight size={16} /></button>
+          <label>Codes for this course <span className="label-hint">Optional · 0–10,000 now</span><input type="number" min="0" max="10000" step="1" value={codeCount} onChange={event => setCodeCount(event.target.value)} required /></label>
+          <div className="admin-guidance"><ShieldCheck size={16} /><span>One code unlocks every lesson in this course for one student account. You can issue more later.</span></div>
+          <button className="button button-red button-wide" disabled={busy}>{busy ? 'Creating…' : 'Create course' } <ArrowRight size={16} /></button>
         </form>
         <form className="admin-form admin-form-alt" onSubmit={event => void addLesson(event)}>
           <span className="form-kicker">02 / COURSE LESSONS</span><h3>Add an MP4 lesson</h3>
@@ -171,10 +197,19 @@ export default function AdminDialog({ courses, onClose, onUpdated, onSignOut }: 
           <button className="button button-outline button-wide" disabled={busy || !courses.length}>{busy ? 'Uploading…' : 'Add lesson to course'} <Plus size={16} /></button>
         </form>
       </div>
+      <form className="admin-form admin-code-form" onSubmit={event => void addCodes(event)}>
+        <span className="form-kicker">03 / CODE SUPPLY</span><h3>Issue more course codes</h3>
+        <p>Each new code can be used once and unlocks the selected course for one account.</p>
+        <div className="admin-code-fields">
+          <label>Course<select value={codeCourse} onChange={event => setCodeCourse(event.target.value)} required><option value="">Choose a course</option>{courses.map(course => <option value={course.id} key={course.id}>{course.title}</option>)}</select></label>
+          <label>Codes to add <span className="label-hint">1–10,000</span><input type="number" min="1" max="10000" step="1" value={extraCodeCount} onChange={event => setExtraCodeCount(event.target.value)} required /></label>
+          <button className="button button-outline" disabled={busy || !courses.length}>{busy ? 'Generating…' : 'Generate batch'} <Plus size={16} /></button>
+        </div>
+      </form>
       {progress !== null && <div className="upload-progress"><span style={{ width: progress + '%' }}></span></div>}
       {error && <p className="form-error">{error}</p>}
       {message && <p className="form-success"><Check size={15} /> {message}</p>}
-      {!!codes.length && <div className="codes-box"><div><span className="form-kicker">SAVE THIS LIST NOW</span><h3>{codesFor}</h3><p>{codes.length.toLocaleString()} codes generated. Each code opens this course for one account.</p></div><button className="button button-red" onClick={() => downloadCodes(codesFor, codes)}><Download size={16} /> Download all codes</button><div className="code-preview">{codes.slice(0, 12).map((code, index) => <code key={index}>{code}</code>)}{codes.length > 12 && <span>+ {codes.length - 12} more in download</span>}</div></div>}
+      {!!codes.length && <div className="codes-box"><div><span className="form-kicker">SAVE THIS BATCH NOW</span><h3>{codesFor}</h3><p>{codes.length.toLocaleString()} single-use codes generated. Each unlocks the full course for one account. Codes are shown only once.</p></div><button className="button button-red" onClick={() => downloadCodes(codesFor, codes)}><Download size={16} /> Download batch</button><div className="code-preview">{codes.slice(0, 12).map((code, index) => <code key={index}>{code}</code>)}{codes.length > 12 && <span>+ {codes.length - 12} more in download</span>}</div></div>}
       <div className="admin-course-list"><span className="form-kicker">YOUR COURSES</span>{courses.length ? courses.map(course => <div className="admin-course-row" key={course.id}><span>{course.title}</span><small>{course.lessonCount} lessons · {course.category}</small><button className="course-delete" disabled={busy} onClick={() => void removeCourse(course)} aria-label={'Delete ' + course.title}><Trash2 size={14} /> Delete</button></div>) : <p>No courses yet. Your first one can start above.</p>}</div>
       <p className="admin-warning">Signed video links expire, but no website can reliably stop all screen recording or copying.</p>
     </div>

@@ -94,6 +94,13 @@ export async function createLocalStore(): Promise<CourseStore> {
       const allCodes = await readData<CourseCode[]>('course-codes.json', [])
       await writeData('course-codes.json', allCodes.concat(codes))
     },
+    addCodes: async (courseId, codes) => {
+      const courses = await readData<CourseRecord[]>('courses.json', [])
+      if (!courses.some(course => course.id === courseId)) return false
+      const allCodes = await readData<CourseCode[]>('course-codes.json', [])
+      await writeData('course-codes.json', allCodes.concat(codes))
+      return true
+    },
     deleteCourse: async id => {
       const courses = await readData<CourseRecord[]>('courses.json', [])
       const course = courses.find(item => item.id === id)

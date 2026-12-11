@@ -81,7 +81,7 @@ export function createSupabaseStore(): CourseStore {
       return items.some(item => item.name === fileName)
     },
     videoUrl: async objectPath => {
-      const response = await client.storage.from(videosBucket).createSignedUrl(objectPath, 300)
+      const response = await client.storage.from(videosBucket).createSignedUrl(objectPath, 7200)
       return check(response.data?.signedUrl || null, response.error)
     },
     findUserByEmail: async email => {
@@ -139,6 +139,16 @@ export function createSupabaseStore(): CourseStore {
         })))
         check(inserted.data, inserted.error)
       }
+    },
+    addCodes: async (courseId, codes) => {
+      const courseResponse = await client.from('courses').select('id').eq('id', courseId).maybeSingle()
+      const course = check(courseResponse.data, courseResponse.error) as { id: string } | null
+      if (!course) return false
+      const inserted = await client.from('course_codes').insert(codes.map(code => ({
+        code_hash: code.hash, course_id: courseId, used_by: null, used_at: null, created_at: code.createdAt
+      })))
+      check(inserted.data, inserted.error)
+      return true
     },
     deleteCourse: async id => {
       const courseResponse = await client.from('courses').select('thumbnail_path').eq('id', id).maybeSingle()

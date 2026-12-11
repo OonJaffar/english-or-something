@@ -14,7 +14,8 @@ const adminId = 'english-or-something-publisher'
 const studentSchema = z.object({ name: z.string().trim().min(2).max(70), email: z.string().trim().email().max(160), password: z.string().min(8).max(120), acceptPolicy: z.literal(true) })
 const registerFinishSchema = z.object({ ticket: z.string().min(30).max(80), age: z.number().int().min(5).max(120), guardianEmail: z.union([z.string().trim().email().max(160), z.literal('')]).optional(), guardianConfirmed: z.boolean().optional() })
 const loginSchema = z.object({ identity: z.string().trim().min(2).max(160), password: z.string().min(1).max(120) })
-const courseSchema = z.object({ title: z.string().trim().min(3).max(100), category: z.enum(['college', 'school', 'kindergartens']), codeCount: z.coerce.number().int().min(1).max(10000), thumbnailPath: z.string().optional() })
+const courseSchema = z.object({ title: z.string().trim().min(3).max(100), category: z.enum(['college', 'school', 'kindergartens']), codeCount: z.coerce.number().int().min(0).max(10000).default(0), thumbnailPath: z.string().optional() })
+const codeBatchSchema = z.object({ codeCount: z.coerce.number().int().min(1).max(10000) })
 const lessonSchema = z.object({ title: z.string().trim().min(2).max(100), videoPath: z.string().optional() })
 const signUploadSchema = z.object({ kind: z.enum(['cover', 'video']), fileName: z.string().trim().min(1).max(200), contentType: z.string().trim().min(3).max(100), size: z.coerce.number().int().min(1), courseId: z.string().uuid().optional() })
 
@@ -238,7 +239,7 @@ export function createApp(store: CourseStore) {
     } catch (error) { return next(error) }
   })
 
-  app.get('/api/media/:lessonId', requireDesktopPlayer, async (req, res, next) => {
+  app.get('/api/media/:lessonId', requireDesktopPlayer, requireAuth, async (req, res, next) => {
     try {
       const courses = await store.listCourses()
       let selected: { course: CourseRecord; lesson: LessonRecord; index: number } | undefined
@@ -249,7 +250,7 @@ export function createApp(store: CourseStore) {
       if (!selected) return res.status(404).json({ error: 'Lesson not found.' })
       const user = await sessionUser(req)
       const allowed = selected.index < 2 || user?.role === 'admin' || Boolean(user?.courseIds?.includes(selected.course.id))
-      if (!allowed) return res.status(user ? 403 : 401).json({ error: user ? 'Enter a course code to unlock this lesson.' : 'Sign in to unlock this lesson.' })
+      if (!allowed) return res.status(403).json({ error: 'Enter a course code to unlock this course.' })
       if (store.driver === 'supabase') {
         const url = await store.videoUrl(selected.lesson.videoPath)
         if (!url) return res.status(404).json({ error: 'Video not found.' })
@@ -301,7 +302,7 @@ export function createApp(store: CourseStore) {
     const parsed = courseSchema.safeParse(req.body)
     if (!parsed.success) {
       if ((req as Request & { file?: Express.Multer.File }).file) await unlink((req as Request & { file?: Express.Multer.File }).file!.path).catch(() => undefined)
-      return res.status(400).json({ error: 'Add a title, learning area, thumbnail, and a code count from 1 to 10,000.' })
+      return res.status(400).json({ error: 'Add a title, learning area, thumbnail, and a code count from 0 to 10,000.' })
     }
     const file = (req as Request & { file?: Express.Multer.File }).file
     try {
@@ -330,6 +331,21 @@ export function createApp(store: CourseStore) {
       if (file) await unlink(file.path).catch(() => undefined)
       return next(error)
     }
+  })
+
+  app.post('/api/admin/courses/:id/codes', requireAdmin, async (req: AuthRequest, res, next) => {
+    const parsed = codeBatchSchema.safeParse(req.body)
+    if (!parsed.success) return res.status(400).json({ error: 'Choose a code batch size from 1 to 10,000.' })
+    try {
+      const courseId = routeParam(req.params.id)
+      const course = await store.findCourse(courseId)
+      if (!course) return res.status(404).json({ error: 'Course not found.' })
+      const now = new Date().toISOString()
+      const plainCodes = Array.from({ length: parsed.data.codeCount }, () => randomBytes(6).toString('hex').toUpperCase())
+      const codes = plainCodes.map(code => ({ hash: ticketHash(code), courseId, usedBy: null, usedAt: null, createdAt: now }))
+      if (!await store.addCodes(courseId, codes)) return res.status(404).json({ error: 'Course not found.' })
+      return res.status(201).json({ course: { id: course.id, title: course.title }, codes: plainCodes })
+    } catch (error) { return next(error) }
   })
 
   app.delete('/api/admin/courses/:id', requireAdmin, async (req: AuthRequest, res, next) => {

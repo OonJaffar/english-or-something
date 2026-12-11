@@ -13,6 +13,7 @@
     "preview": "vite preview",
     "migrate:local": "node --env-file=.env --import tsx scripts/migrate-local-data.ts",
     "desktop:dev": "electron desktop/main.cjs",
+    "desktop:pack": "electron-builder --config desktop/electron-builder.yml --dir",
     "desktop:dist": "electron-builder --config desktop/electron-builder.yml --win nsis"
   },
   "dependencies": {
